@@ -645,24 +645,44 @@ async function sendMessage() {
   try {
     const res = await fetch(TRAY_WEBHOOK, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(payload)
     });
 
-    const data = await res.json();
+    const raw = await res.text();
+console.log("Tray raw response:", raw);
 
-    // Tray should return the same JSON structure the UI expects.
-    // If Tray wraps the AI response, unwrap it here — e.g. data.result or data.body
-    const parsed = data.result ?? data.body ?? data;
+let data;
+try {
+  data = JSON.parse(raw);
+} catch (e) {
+  data = { response: raw };
+}
 
-    if (!parsed || !parsed.checks) {
-      thinkBub.classList.remove('thinking');
-      thinkBub.textContent = parsed?.error || 'No result returned from Tray. Check the workflow logs.';
-      return;
-    }
+console.log("Tray parsed data:", data);
 
+let parsed = data.result ?? data.body ?? data.response ?? data;
+
+if (typeof parsed === 'string') {
+  parsed = parsed.replace(/```json/g, '').replace(/```/g, '').trim();
+
+  try {
+    parsed = JSON.parse(parsed);
+  } catch (e) {
     thinkBub.classList.remove('thinking');
-    thinkBub.innerHTML = buildCard(parsed);
+    thinkBub.textContent = parsed || 'Tray returned an empty response.';
+    return;
+  }
+}
+
+if (!parsed || !parsed.checks) {
+  thinkBub.classList.remove('thinking');
+  thinkBub.textContent = parsed?.error || 'No result returned from Tray. Check the workflow logs.';
+  return;
+}
+
+thinkBub.classList.remove('thinking');
+thinkBub.innerHTML = buildCard(parsed);
 
   } catch(e) {
     thinkBub.classList.remove('thinking');
